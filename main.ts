@@ -13,6 +13,7 @@
 // twice and both runs must write identical bytes; copying one fixed
 // file guarantees that.
 
+import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
@@ -30,6 +31,15 @@ if (!existsSync(SRC)) {
 }
 
 copyFileSync(SRC, DEST);
+
+// Read-back check: the copy must be byte-for-byte identical to the source.
+// A silent short write would otherwise ship a corrupt picture.
+const srcBytes = readFileSync(SRC);
+const dstBytes = readFileSync(DEST);
+if (!srcBytes.equals(dstBytes)) {
+  console.error(`main.ts: copy mismatch: ${DEST} differs from ${SRC}`);
+  process.exit(1);
+}
 
 // Gate limits for this competition: at most 1 MiB, at most 1024x1024 px.
 const MAX_BYTES = 1_048_576;
@@ -50,9 +60,10 @@ if (problems.length > 0) {
   for (const p of problems) console.error(`main.ts: gate would refuse it: ${p}`);
   process.exit(1);
 }
+const sha256 = createHash("sha256").update(dstBytes).digest("hex");
 console.error(
   `main.ts: copied entry.png (${bytes.toLocaleString("en-US")} bytes, ` +
-  `${dims!.width}x${dims!.height} px) to ${DEST}`,
+  `${dims!.width}x${dims!.height} px, sha256 ${sha256}) to ${DEST}`,
 );
 
 // --- picture dimensions, read from the file header -------------------------
